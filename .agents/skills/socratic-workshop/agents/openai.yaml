@@ -1,0 +1,12 @@
+interface:
+  display_name: Socratic Workshop
+  short_description: Explain, question, hint, and revise your understanding
+  default_prompt: Use $socratic-workshop to help me understand a concept. Let me explain
+    first.
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

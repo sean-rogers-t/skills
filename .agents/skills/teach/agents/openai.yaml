@@ -1,0 +1,5 @@
+interface:
+  display_name: "Teach"
+  short_description: "Learn through lessons, teach-back, and practice"
+policy:
+  allow_implicit_invocation: false

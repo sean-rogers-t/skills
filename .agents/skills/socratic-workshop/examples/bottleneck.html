@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The bottleneck</title>
+<style>
+:root{color-scheme:light;--page:#f5f6fa;--surface:#ffffff;--soft:#f0f1f7;--ink:#20212b;--muted:#656778;--border:#e6e7ef;--accent:#6d3fd4;--accent-soft:#f0eafb;--accent-ink:#fff;--shadow:0 12px 40px #20212b06}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--page:#111218;--surface:#1a1c25;--soft:#222530;--ink:#f1f1f7;--muted:#a3a6b9;--border:#303341;--accent:#b69aff;--accent-soft:#2e2545;--accent-ink:#1b132b;--shadow:none}}
+:root[data-theme="dark"]{color-scheme:dark;--page:#111218;--surface:#1a1c25;--soft:#222530;--ink:#f1f1f7;--muted:#a3a6b9;--border:#303341;--accent:#b69aff;--accent-soft:#2e2545;--accent-ink:#1b132b;--shadow:none}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:17px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:1240px;margin:auto;padding:20px 24px 14px}
+.demo-header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 24px;margin-bottom:20px}
+.demo-header h1{margin:0;font-size:clamp(28px,3vw,32px);line-height:1.15}
+.demo-header .intro{grid-column:1/-1;margin:0;max-width:65ch;font-size:16px;line-height:1.5}
+.demo-header .theme-toggle{grid-column:2;grid-row:1;min-height:44px;font-size:14px;padding:8px 12px}
+h1{letter-spacing:-.04em;font-weight:650;text-wrap:balance}
+h2{margin:0;font-size:18px;line-height:1.4;letter-spacing:-.02em;font-weight:600}
+p{margin:0}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--ink);font:550 14px/1.4 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}
+button:active{transform:scale(.98)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+.theme-toggle{flex:none;background:transparent}
+.theme-toggle svg{width:18px;height:18px;flex:none}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:20px;align-items:start}
+.card{min-width:0;padding:18px;border:1px solid var(--border);border-radius:26px;background:var(--surface);box-shadow:var(--shadow)}
+.card-heading{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.result{font-size:18px;line-height:1.4;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.result strong{font-weight:600;color:var(--accent)}
+.result span{font-size:14px;letter-spacing:0;color:var(--muted)}
+.graphic{display:block;width:100%;height:auto;margin-top:16px;overflow:visible}
+.diagram-label{font-family:inherit;fill:var(--ink);font-size:var(--scene-label-size,18px);font-weight:550}
+.diagram-capacity{fill:var(--muted);font-size:var(--scene-capacity-size,16px);font-weight:400;font-variant-numeric:tabular-nums}
+.diagram-limit{fill:var(--accent);font-size:var(--scene-limit-size,16px);font-weight:500}
+.diagram-muted{fill:var(--muted)}
+.diagram-top{fill:var(--soft)}.diagram-front{fill:var(--surface)}.diagram-side{fill:var(--border)}
+.machine-face{stroke:var(--muted);stroke-width:1.2;stroke-linejoin:round}
+.is-limiting .machine-face{stroke:var(--accent);stroke-width:2}
+.is-limiting .diagram-top,.is-limiting .diagram-front{fill:var(--accent-soft)}
+.belt-top{fill:var(--soft);stroke:var(--border);stroke-width:1.4;stroke-linejoin:round}
+.belt-side{fill:var(--border);stroke:var(--border);stroke-width:1;stroke-linejoin:round}
+.product-top{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1}
+.product-front{fill:var(--accent);stroke:var(--accent);stroke-width:1}
+.product-side{fill:var(--accent);fill-opacity:.65;stroke:var(--accent);stroke-width:1}
+.diagram-caption{margin:0;color:var(--muted);font-size:14px;line-height:1.4;text-align:right}
+.controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+.control label{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px;font-size:16px;line-height:1.4;font-weight:550}
+.control .name{margin-left:6px;font-size:14px;font-weight:400;color:var(--muted)}
+.control output{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--accent)}
+input[type="range"]{display:block;width:100%;min-height:44px;margin:0;accent-color:var(--accent);cursor:pointer}
+.control-footer{display:flex;align-items:center;justify-content:flex-end;gap:14px;margin-top:10px}
+.change{flex:1;min-width:0;color:var(--muted);font-size:14px;line-height:1.5}
+.chart-heading{margin-bottom:14px}
+.chart-legend{margin-top:14px;color:var(--muted);font-size:14px;line-height:1.5}
+.guide-key{display:inline-block;width:20px;margin-right:8px;border-top:2px dashed var(--accent);vertical-align:middle}
+.equation{display:block;font-variant-numeric:tabular-nums}
+.model-notes{margin-top:6px;color:var(--muted);font-size:14px;line-height:1.5;max-width:85ch}
+.model-notes summary{display:inline-block;min-height:44px;padding:12px 0;cursor:pointer}
+.model-notes summary::before{content:"+ ";color:var(--accent)}
+.model-notes[open] summary::before{content:"− "}
+.model-notes p{margin-top:8px}
+[hidden]{display:none!important}
+/* Comparison pattern: label, mark and value share one row and one column definition. */
+.comparison{--comparison-columns:88px minmax(0,1fr) 72px;--comparison-gap:20px;--comparison-grid:25%;--guide:0%;margin-top:24px}
+.comparison-axis,.comparison-row{display:grid;grid-template-columns:var(--comparison-columns);column-gap:var(--comparison-gap);align-items:center}
+.comparison-axis{min-height:38px;padding-bottom:12px;color:var(--muted);font-size:14px}
+.comparison-scale{position:relative;height:22px;font-variant-numeric:tabular-nums}
+.comparison-tick{position:absolute;left:var(--tick);transform:translateX(-50%)}
+.comparison-tick:first-child{transform:none}.comparison-tick:last-child{transform:translateX(-100%)}
+.comparison-unit,.comparison-value{text-align:right;font-variant-numeric:tabular-nums}
+.comparison-label{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-weight:600;padding:12px 0}
+.comparison-track{position:relative;align-self:stretch;min-height:56px;display:flex;align-items:center;background:linear-gradient(to right,var(--border) 1px,transparent 1px);background-size:var(--comparison-grid) 100%;border-right:1px solid var(--border)}
+.comparison-bar{height:15px;width:var(--value-percent,0%);background:var(--border);border-radius:0 7px 7px 0}
+.comparison-bar.is-limiting{background:var(--accent)}
+.comparison-guide{position:absolute;inset-block:0;left:var(--guide);border-left:2px dashed var(--accent);pointer-events:none}
+.comparison-badge{font-size:14px;font-weight:500;padding:2px 6px;border-radius:7px;background:var(--accent-soft);color:var(--accent)}
+@media(max-width:600px){.comparison{--comparison-columns:52px minmax(0,1fr) 56px;--comparison-gap:12px}}
+#capacity-comparison{--comparison-columns:50px minmax(0,1fr) 44px;--comparison-gap:12px;margin-top:0;font-size:14px}
+@media(hover:hover) and (pointer:fine){button:hover{border-color:var(--accent)}}
+@media(max-width:900px){main{padding:24px 18px 32px}.workspace{grid-template-columns:1fr}}
+@media(max-width:760px){.graphic{max-width:380px;margin-left:auto;margin-right:auto}}
+@media(max-width:600px){.card{border-radius:22px}.controls{grid-template-columns:1fr;gap:16px}#capacity-comparison{--comparison-columns:40px minmax(0,1fr) 40px;--comparison-gap:8px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media print{:root{color-scheme:light;--page:#fff;--surface:#fff;--ink:#111;--muted:#444;--border:#ddd;--accent:#5630a8;--accent-soft:#f5f1fb;--accent-ink:#fff}main{max-width:none;padding:0}.theme-toggle,input,#reset{display:none}.workspace{display:block}.card{margin-bottom:16px;break-inside:avoid;box-shadow:none}}
+</style>
+</head>
+<body>
+<main>
+<header class="demo-header"><h1>What sets the pace?</h1><button id="theme-toggle" class="theme-toggle" aria-label="Switch color theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><span id="theme-label">Dark</span></button></header>
+<div class="workspace">
+<section class="card" aria-labelledby="line-heading">
+<div class="card-heading"><h2 id="line-heading">Production line</h2><p id="result" class="result" aria-live="polite" aria-atomic="true"></p></div>
+<svg id="line" class="graphic" role="img" aria-labelledby="line-title line-description"></svg>
+<p id="token-caption" class="diagram-caption"></p>
+<div id="controls" class="controls"></div>
+<div class="control-footer"><p id="change" class="change" hidden></p><button id="reset">Reset</button></div>
+<noscript><p>This interactive model needs JavaScript. A serial line's maximum steady-state throughput is its smallest station capacity.</p></noscript>
+</section>
+<section class="card" aria-labelledby="chart-heading">
+<div class="card-heading chart-heading"><h2 id="chart-heading">Capacity comparison</h2></div>
+<div id="capacity-comparison" class="comparison" role="img" aria-labelledby="chart-heading" aria-describedby="chart-description">
+<div class="comparison-axis" aria-hidden="true"><span></span><div id="scale" class="comparison-scale"></div><span class="comparison-unit">units/h</span></div>
+<div id="comparison-rows" aria-hidden="true"></div>
+</div>
+<p id="chart-description" hidden></p>
+<div class="chart-legend"><span><i class="guide-key" aria-hidden="true"></i>Current throughput</span><span id="equation" class="equation"></span></div>
+</section>
+</div>
+<details class="model-notes"><summary>Model notes</summary><p>This is the maximum steady-state rate of a serial line. Supply, demand, and intermediate buffers are sufficient. Stations are reliable, with no scrap, setup time, or downtime. It does not model startup, queue length, or the time one product spends in the line.</p><p>The station boxes show processing stages, not capacity by volume. Capacity is measured by the bars below. Output tokens represent rate, not a snapshot of inventory.</p></details>
+</main>
+<template id="comparison-row-pattern"><div class="comparison-row"><span class="comparison-label" data-slot="label"></span><div class="comparison-track"><div class="comparison-bar" data-slot="bar"></div><i class="comparison-guide" aria-hidden="true"></i></div><span class="comparison-value" data-slot="value"></span></div></template>
+<script>
+const $ = id => document.getElementById(id);
+const model = {
+  stations:[
+    {id:'a',name:'Prepare',capacity:60,initial:60},
+    {id:'b',name:'Process',capacity:40,initial:40},
+    {id:'c',name:'Pack',capacity:80,initial:80}
+  ],
+  minimum:10,maximum:100,step:10,unitsPerToken:10,
+  geometry:{
+    cosine:Math.sqrt(3)/2,sine:.5,
+    station:{length:92,depth:66,height:64},
+    tray:{length:84,depth:68,height:6},
+    belt:{width:16,height:4,level:22},
+    product:{size:8,height:10},outputProduct:{size:12,height:14},
+    port:{width:24,height:12},arrowInset:15,
+    tokens:{columns:5,columnGap:14,rowGap:23,insetX:9,insetY:12},
+    desktop:{width:1050,height:260,origins:[[150,170],[425,170],[700,170]],trayOrigin:[935,170],labels:[[164,26],[439,26],[714,26]],outputLabel:[935,26],labelAlign:'middle'},
+    compact:{width:380,height:795,origins:[[110,110],[110,300],[110,490]],trayOrigin:[110,680],labels:[[218,62],[218,252],[218,442]],outputLabel:[218,652],labelAlign:'start'},
+    labelLine:29,limitLine:57,chartDivisions:4,
+    typography:{minimumPixels:14,desktop:{label:18,capacity:16,limit:16},compact:{label:16,capacity:14,limit:14}}
+  }
+};
+const compact = matchMedia('(max-width: 760px)');
+const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+const themeButton = $('theme-toggle');
+
+function currentTheme(){return document.documentElement.dataset.theme || (systemTheme.matches ? 'dark' : 'light');}
+function updateThemeButton(){const dark = currentTheme() === 'dark';$('theme-label').textContent = dark ? 'Light' : 'Dark';themeButton.setAttribute('aria-label',dark ? 'Switch to light theme' : 'Switch to dark theme');}
+try{const savedTheme = localStorage.getItem('socratic-workshop-theme');if(savedTheme === 'dark' || savedTheme === 'light')document.documentElement.dataset.theme = savedTheme;}catch{}
+themeButton.addEventListener('click',()=>{const theme = currentTheme() === 'dark' ? 'light' : 'dark';document.documentElement.dataset.theme = theme;try{localStorage.setItem('socratic-workshop-theme',theme);}catch{}updateThemeButton();});
+systemTheme.addEventListener('change',updateThemeButton);
+updateThemeButton();
+
+function state(){
+  const capacities = model.stations.map(station => station.capacity);
+  const throughput = Math.min(...capacities);
+  return {capacities,throughput,limiting:model.stations.filter(station => station.capacity === throughput),tokens:throughput/model.unitsPerToken};
+}
+function names(stations){return stations.map(station => station.id.toUpperCase()).join(' and ');}
+function project([x,y,z]){return [(x-y)*model.geometry.cosine,(x+y)*model.geometry.sine-z];}
+function world([screenX,screenY],x=0,y=0,z=0){
+  const {cosine,sine} = model.geometry;
+  return [(screenX/cosine+screenY/sine)/2+x,(screenY/sine-screenX/cosine)/2+y,z];
+}
+function points(vertices){return vertices.map(vertex => project(vertex).join(',')).join(' ');}
+function polygon(vertices,className){return `<polygon class="${className}" points="${points(vertices)}"/>`;}
+function box(origin,dimensions,prefix){
+  const {length,depth,height} = dimensions;
+  const p = (x,y,z) => [origin[0]+x,origin[1]+y,origin[2]+z];
+  return polygon([p(0,depth,0),p(length,depth,0),p(length,depth,height),p(0,depth,height)],`${prefix}-front`)
+    + polygon([p(length,0,0),p(length,depth,0),p(length,depth,height),p(length,0,height)],`${prefix}-side`)
+    + polygon([p(0,0,height),p(length,0,height),p(length,depth,height),p(0,depth,height)],`${prefix}-top`);
+}
+function machine(origin){
+  const g = model.geometry;
+  const {length,depth,height} = g.station;
+  const p = (x,y,z) => world(origin,x,y,z);
+  const shell = box(p(0,0,0),g.station,'diagram').replaceAll('class="diagram-','class="machine-face diagram-');
+  const port = polygon([
+    p(length,depth/2-g.port.width/2,g.belt.level-g.port.height/2),p(length,depth/2+g.port.width/2,g.belt.level-g.port.height/2),
+    p(length,depth/2+g.port.width/2,g.belt.level+g.port.height/2),p(length,depth/2-g.port.width/2,g.belt.level+g.port.height/2)
+  ],'diagram-muted');
+  return shell+port+`<path d="M ${project(p(g.arrowInset,depth/2,height)).join(' ')} L ${project(p(length-g.arrowInset,depth/2,height)).join(' ')}" fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#flow-arrow)"/>`;
+}
+function belt(from,to,count){
+  const g = model.geometry;
+  const dx = to[0]-from[0],dy = to[1]-from[1];
+  const length = Math.hypot(dx,dy);
+  const ox = -dy/length*g.belt.width/2,oy = dx/length*g.belt.width/2;
+  const edge = (point,side,drop=0) => [point[0]+side*ox,point[1]+side*oy,point[2]-drop];
+  let markup = polygon([edge(from,1,g.belt.height),edge(to,1,g.belt.height),edge(to,1),edge(from,1)],'belt-side')
+    + polygon([edge(from,1),edge(to,1),edge(to,-1),edge(from,-1)],'belt-top');
+  for(let i=0;i<count;i++){
+    const fraction = (i+1)/(count+1);
+    const position = from.map((value,axis) => value+(to[axis]-value)*fraction);
+    position[0] -= g.product.size/2;position[1] -= g.product.size/2;
+    markup += box(position,{length:g.product.size,depth:g.product.size,height:g.product.height},'product');
+  }
+  return markup;
+}
+function outputTray(origin,count){
+  const g = model.geometry;
+  let markup = box(world(origin),g.tray,'diagram').replaceAll('class="diagram-','class="machine-face diagram-');
+  for(let i=0;i<count;i++){
+    const x = g.tokens.insetX+(i%g.tokens.columns)*g.tokens.columnGap;
+    const y = g.tokens.insetY+Math.floor(i/g.tokens.columns)*g.tokens.rowGap;
+    markup += box(world(origin,x,y,g.tray.height),{length:g.outputProduct.size,depth:g.outputProduct.size,height:g.outputProduct.height},'product');
+  }
+  return markup;
+}
+function label([x,y],heading,value,align,limiting=false){
+  const g = model.geometry;
+  return `<text class="diagram-label" x="${x}" y="${y}" text-anchor="${align}">${heading}</text><text class="diagram-label diagram-capacity" x="${x}" y="${y+g.labelLine}" text-anchor="${align}">${value} units/h</text>`
+    +(limiting ? `<text class="diagram-label diagram-limit" x="${x}" y="${y+g.limitLine}" text-anchor="${align}">Bottleneck</text>` : '');
+}
+function outputLabel(layout){
+  const [x,y] = layout.outputLabel;
+  return `<text class="diagram-label diagram-muted" x="${x}" y="${y}" text-anchor="${layout.labelAlign}">Output</text>`;
+}
+function sizeSceneType(layout){
+  const width = $('line').clientWidth || layout.width;
+  const type = model.geometry.typography;
+  const defaults = compact.matches ? type.compact : type.desktop;
+  Object.entries(defaults).forEach(([role,size]) => {
+    const pixels = Math.max(size,type.minimumPixels*layout.width/width);
+    $('line').style.setProperty(`--scene-${role}-size`,`${pixels}px`);
+  });
+}
+function drawLine(current){
+  const g = model.geometry;
+  const layout = compact.matches ? g.compact : g.desktop;
+  let paths = '';
+  layout.origins.forEach((origin,index) => {
+    const from = world(origin,g.station.length,g.station.depth/2,g.belt.level);
+    const next = layout.origins[index+1];
+    const to = next ? world(next,0,g.station.depth/2,g.belt.level) : world(layout.trayOrigin,0,g.tray.depth/2,g.tray.height);
+    paths += belt(from,to,current.tokens);
+  });
+  const stations = model.stations.map((station,index) => {
+    const limiting = station.capacity === current.throughput;
+    return `<g class="${limiting ? 'is-limiting' : ''}">${machine(layout.origins[index])}${label(layout.labels[index],`${station.id.toUpperCase()} · ${station.name}`,station.capacity,layout.labelAlign,limiting)}</g>`;
+  }).join('');
+  $('line').setAttribute('viewBox',`0 0 ${layout.width} ${layout.height}`);
+  sizeSceneType(layout);
+  $('line').innerHTML = `<title id="line-title">A serial production line</title><desc id="line-description">${model.stations.map(station => `${station.id.toUpperCase()}, ${station.name}, ${station.capacity} units per hour`).join('. ')}. Throughput is ${current.throughput} units per hour, limited by ${names(current.limiting)}. Each output token represents ${model.unitsPerToken} units per hour.</desc><defs><marker id="flow-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M 0 0 L 8 4 L 0 8 Z" fill="var(--muted)"/></marker></defs>${paths}${stations}${outputTray(layout.trayOrigin,current.tokens)}${outputLabel(layout)}`;
+}
+function drawChart(current){
+  const rows = document.createDocumentFragment();
+  const template = $('comparison-row-pattern');
+  model.stations.forEach(station => {
+    const row = template.content.cloneNode(true);
+    const limiting = station.capacity === current.throughput;
+    const label = row.querySelector('[data-slot="label"]');
+    label.textContent = station.id.toUpperCase();
+    if(limiting){
+      const badge = document.createElement('span');
+      badge.className = 'comparison-badge';badge.textContent = 'Limit';
+      label.append(badge);
+    }
+    const bar = row.querySelector('[data-slot="bar"]');
+    bar.style.setProperty('--value-percent',`${station.capacity/model.maximum*100}%`);
+    bar.classList.toggle('is-limiting',limiting);
+    row.querySelector('[data-slot="value"]').textContent = station.capacity;
+    rows.append(row);
+  });
+  $('comparison-rows').replaceChildren(rows);
+  $('capacity-comparison').style.setProperty('--guide',`${current.throughput/model.maximum*100}%`);
+  $('chart-description').textContent = `${model.stations.map(station => `${station.id.toUpperCase()}: ${station.capacity} units per hour`).join('. ')}. All bars use a zero to ${model.maximum} scale. The dashed line shows throughput of ${current.throughput} units per hour, limited by ${names(current.limiting)}.`;
+  $('equation').textContent = `min(${current.capacities.join(', ')}) = ${current.throughput} units/h`;
+}
+function render(message){
+  const current = state();
+  $('result').innerHTML = `<strong>${current.throughput} units/h</strong> <span>· limited by ${names(current.limiting)}</span>`;
+  model.stations.forEach(station => {
+    $(`capacity-${station.id}`).value = station.capacity;
+    $(`capacity-${station.id}`).setAttribute('aria-valuetext',`${station.capacity} units per hour`);
+    $(`value-${station.id}`).textContent = `${station.capacity} units/h`;
+  });
+  if(message){$('change').textContent = message;$('change').hidden = false;}
+  drawLine(current);drawChart(current);
+}
+function updateCapacity(station,value){
+  const before = state().throughput;
+  const oldCapacity = station.capacity;
+  station.capacity = value;
+  const after = state().throughput;
+  let effect = `Output stays at ${after} units/h.`;
+  if(after > before) effect = `Output rises from ${before} to ${after} units/h.`;
+  if(after < before) effect = `Output falls from ${before} to ${after} units/h.`;
+  render(`${station.id.toUpperCase()}: ${oldCapacity} → ${value} units/h. ${effect}`);
+}
+$('controls').innerHTML = model.stations.map(station => `<div class="control"><label for="capacity-${station.id}"><span>${station.id.toUpperCase()}<span class="name">${station.name}</span></span><output id="value-${station.id}" for="capacity-${station.id}"></output></label><input id="capacity-${station.id}" type="range" min="${model.minimum}" max="${model.maximum}" step="${model.step}" value="${station.capacity}"></div>`).join('');
+model.stations.forEach(station => $(`capacity-${station.id}`).addEventListener('input',event => updateCapacity(station,Number(event.target.value))));
+$('capacity-comparison').style.setProperty('--comparison-grid',`${100/model.geometry.chartDivisions}%`);
+$('scale').innerHTML = Array.from({length:model.geometry.chartDivisions+1},(_,index) => `<span class="comparison-tick" style="--tick:${index/model.geometry.chartDivisions*100}%">${model.maximum*index/model.geometry.chartDivisions}</span>`).join('');
+$('token-caption').textContent = `1 token = ${model.unitsPerToken} units/h`;
+$('reset').addEventListener('click',()=>{model.stations.forEach(station => {station.capacity = station.initial;});render('Original capacities restored.');});
+compact.addEventListener('change',()=>render());
+let previousSceneWidth = 0;
+const sceneObserver = new ResizeObserver(entries => {
+  const width = entries[0].contentRect.width;
+  if(Math.abs(width-previousSceneWidth) < .5) return;
+  previousSceneWidth = width;
+  drawLine(state());
+});
+sceneObserver.observe($('line'));
+render();
+</script>
+</body>
+</html>
